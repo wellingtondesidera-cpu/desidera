@@ -42,7 +42,7 @@ footer{text-align:center;color:var(--mu);font-size:11px;padding:0 0 24px}
 <div class="row"><span class="lb">Dorms</span><span id="fd"></span><span class="lb">Suítes</span><span id="fs"></span></div>
 <div class="row"><span class="lb">Valor</span><input class="p" id="pmin" inputmode="numeric" placeholder="mín. (mil)"><input class="p" id="pmax" inputmode="numeric" placeholder="máx. (mil)"><span class="lb">Status</span><span id="fst"></span><select id="fb"><option value="">Todos os bairros</option></select><select id="so"><option value="n">Ordem do guia</option><option value="p">Menor preço</option></select></div></div></header>
 <div class="info"><span id="cnt"></span><a id="clr">Limpar filtros</a></div>
-<div class="lst"><details open><summary>📋 Lista de todos os empreendimentos (toque para abrir)</summary><div class="lg" id="lg"></div></details></div>
+<div class="lst"><details id="ld"><summary>📋 Lista de todos os empreendimentos (toque para abrir)</summary><div class="lg" id="lg"></div></details></div>
 <main id="out"></main>
 <footer>Valores dos cards Acelera no Plantão (15/11/2026), conforme condições do card · Material interno — Equipe Desiderá · @gerente_desidera</footer>
 <script>
@@ -112,6 +112,6 @@ function render(){
 ['#q','#pmin','#pmax','#fb','#so'].forEach(s=>$(s).addEventListener('input',render));
 $('#clr').onclick=()=>{$('#q').value='';$('#pmin').value='';$('#pmax').value='';$('#fb').value='';$('#so').value='n';ONLY=null;Object.keys(F).forEach(k=>F[k]=null);sync();render()};
 $('#lg').innerHTML=D.map(x=>`<div class="li" data-n="${x.n}"><b>${String(x.n).padStart(2,'0')}</b><span>${x.title}</span><i>${x.status}</i></div>`).join('');
-$('#lg').onclick=e=>{const l=e.target.closest('.li');if(!l)return;ONLY=+l.dataset.n;render();document.querySelector('#out').scrollIntoView({behavior:'smooth'})};
+$('#lg').onclick=e=>{const l=e.target.closest('.li');if(!l)return;ONLY=+l.dataset.n;$('#ld').open=false;render();document.querySelector('#out').scrollIntoView({behavior:'smooth'})};
 render();
 </script></body></html>
