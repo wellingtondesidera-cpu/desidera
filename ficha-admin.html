@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fichas recebidas</title>
+<title>Fichas recebidas — Mitre Vendas</title>
 <style>
   :root{
-    --azul-helbor: #0B3B6F;
-    --azul-escuro: #072a52;
-    --ciano-helbor: #00AEEF;
-    --papel: #F7F8FA;
-    --linha: #D9DFE7;
+    --cor-principal: #000000;
+    --cor-escura: #111111;
+    --cor-destaque: #C88242;
+    --papel: #F6F4EF;
+    --linha: #DFDBD2;
     --texto: #1C2530;
-    --texto-suave: #5B6675;
+    --texto-suave: #6B675F;
     --branco: #FFFFFF;
     --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --serif: "Source Serif Pro", Georgia, serif;
@@ -20,32 +20,32 @@
   *{box-sizing:border-box;}
   body{margin:0; background:var(--papel); color:var(--texto); font-family:var(--sans);}
   .cabecalho{
-    background: linear-gradient(135deg, var(--azul-escuro), var(--azul-helbor));
+    background: linear-gradient(135deg, var(--cor-escura), var(--cor-principal));
     color:#fff; padding:28px 32px;
   }
   .cabecalho h1{font-family:var(--serif); font-size:24px; margin:0 0 4px;}
-  .cabecalho p{margin:0; font-size:13px; color:#CFE4F5;}
+  .cabecalho p{margin:0; font-size:13px; color:#E4E0D8;}
   .conteudo{max-width:900px; margin:0 auto; padding:24px 20px 60px;}
   .barra{display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; gap:12px; flex-wrap:wrap;}
   .contagem{font-size:13px; color:var(--texto-suave);}
   button{
     font-family:var(--sans); font-size:13px; font-weight:600; cursor:pointer;
-    border:1px solid var(--azul-helbor); background:#fff; color:var(--azul-helbor);
+    border:1px solid var(--cor-principal); background:#fff; color:var(--cor-principal);
     padding:9px 16px; border-radius:4px;
   }
-  button:hover{background:#EFF6FB;}
+  button:hover{background:#F3F1EC;}
   .item{
     border:1px solid var(--linha); border-radius:4px; background:#fff;
     margin-bottom:10px; padding:14px 16px; cursor:pointer;
   }
-  .item:hover{border-color:var(--ciano-helbor);}
+  .item:hover{border-color:var(--cor-destaque);}
   .topo{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;}
-  .nome{font-weight:700; font-size:15px; color:var(--azul-escuro);}
+  .nome{font-weight:700; font-size:15px; color:var(--cor-escura);}
   .data{font-size:12px; color:var(--texto-suave);}
   .sub{font-size:12.5px; color:var(--texto-suave); margin-top:4px;}
   .link-pdf{
     display:inline-flex; align-items:center; gap:5px; font-weight:600;
-    color:var(--azul-helbor); text-decoration:none; font-size:12.5px;
+    color:var(--cor-principal); text-decoration:none; font-size:12.5px;
   }
   .link-pdf:hover{text-decoration:underline;}
   .sem-pdf{font-size:12px; color:#B0B8C1; font-style:italic;}
@@ -62,7 +62,7 @@
 
 <div class="cabecalho">
   <h1>Fichas recebidas</h1>
-  <p>Ficha de Candidato — Mitre Vendas · Ficha de Credenciamento — Helbor Vendas</p>
+  <p>Ficha de Candidato — Mitre Vendas</p>
 </div>
 
 <div class="conteudo">
@@ -97,7 +97,7 @@ async function carregar(){
         : `<span class="sem-pdf">PDF não disponível</span>`;
       el.innerHTML = `
         <div class="topo">
-          <span class="nome">${f.nome || 'Sem nome'} <span class="data">· ${f.tipo === 'mitre' ? 'Mitre' : 'Helbor'}</span></span>
+          <span class="nome">${f.nome || 'Sem nome'}</span>
           <span class="data">${dataFmt}</span>
         </div>
         <div class="sub">${f.email || '—'} · CRECI ${(f.creci && f.creci !== '—') ? f.creci : (f.tipo === 'mitre' ? 'não possui' : '—')} · ${f.telCelular || '—'}</div>
