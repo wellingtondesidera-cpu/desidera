@@ -81,7 +81,8 @@ async function carregar(){
   try{
     const res = await fetch('/api/fichas');
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const fichas = await res.json();
+    // mostra só as fichas da Mitre; as antigas continuam guardadas, mas escondidas
+    const fichas = (await res.json()).filter(f => f.tipo === 'mitre');
     contagem.textContent = fichas.length + (fichas.length === 1 ? ' ficha recebida' : ' fichas recebidas');
     if (fichas.length === 0){
       lista.innerHTML = '<div class="vazio">Nenhuma ficha recebida ainda.</div>';
@@ -100,7 +101,7 @@ async function carregar(){
           <span class="nome">${f.nome || 'Sem nome'}</span>
           <span class="data">${dataFmt}</span>
         </div>
-        <div class="sub">${f.email || '—'} · CRECI ${(f.creci && f.creci !== '—') ? f.creci : (f.tipo === 'mitre' ? 'não possui' : '—')} · ${f.telCelular || '—'}</div>
+        <div class="sub">${f.email || '—'} · CRECI ${(f.creci && f.creci !== '—') ? f.creci : 'não possui'} · ${f.telCelular || '—'}</div>
         <div class="sub" style="margin-top:6px;">${linkPdf}</div>
         <div class="detalhe"></div>
       `;
@@ -146,35 +147,7 @@ function montarDetalheMitre(f){
 }
 
 function montarDetalhe(f){
-  if (f.tipo === 'mitre') return montarDetalheMitre(f);
-  let h = '';
-  h += linha('Apelido escolhido', f.apelidoEscolhido);
-  h += linha('Equipe', f.equipe);
-  h += linha('Nascimento', f.nascimento);
-  h += linha('Sexo', f.sexo);
-  h += linha('Estado civil', f.estadoCivil);
-  h += linha('Naturalidade', f.naturalidade);
-  h += linha('Categoria', f.categoria);
-  h += linha('CPF', f.cpf);
-  h += linha('RG', f.rg + ' (exp. ' + f.dataExpedicao + ')');
-  h += linha('Endereço', (f.endereco || '') + ', ' + (f.bairro || '') + ' — ' + (f.cidadeUf || ''));
-  h += linha('CEP', f.cep);
-  h += linha('Telefones', 'Cel: ' + f.telCelular + ' · Res: ' + f.telResidencial + ' · Emerg: ' + f.telEmergencia);
-  h += linha('Veículo próprio', f.veiculo);
-  h += linha('Indicado por', f.indicadoPor);
-  h += linha('Tempo na área', f.tempoArea);
-  h += linha('Meios de captação', f.meiosCaptacao);
-  if (f.experiencias && f.experiencias.length){
-    f.experiencias.forEach((e, i) => {
-      h += linha('Experiência ' + (i+1), (e.empresa||'') + ' — ' + (e.contratacao||'') + ' (' + (e.inicio||'') + ' a ' + (e.saida||'') + ')');
-    });
-  }
-  h += linha('Motivação', f.motivacao);
-  h += linha('Atividade autônoma', f.atividadeAutonoma);
-  if (f.anexos){
-    h += linha('Anexos (nomes dos arquivos)', 'RG/CNH: ' + (f.anexos.rgCnh||'—') + ' · CRECI: ' + (f.anexos.creci||'—') + ' · Comprovante: ' + (f.anexos.comprovante||'—') + ' · Foto: ' + (f.anexos.foto||'—'));
-  }
-  return h;
+  return montarDetalheMitre(f);
 }
 
 document.getElementById('atualizar').addEventListener('click', carregar);
