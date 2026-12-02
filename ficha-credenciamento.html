@@ -756,9 +756,8 @@
           <input type="file" id="arq_rgCnh" name="arq_rgCnh" accept=".jpg,.jpeg,.png,.pdf">
           <span class="msg-erro">Anexe uma cópia do RG ou CNH.</span>
         </div>
-        <div class="cond oculto" data-se="creciTem=Sim">
-        <div class="campo campo-largo" data-obr data-tipo="arquivo">
-          <label>CRECI <span class="req">*</span></label>
+        <div class="campo campo-largo" data-tipo="arquivo" id="campo-arq-creci">
+          <label>CRECI <span class="req" id="req-creci" style="display:none">*</span> <span style="font-weight:400;color:var(--texto-suave)">(obrigatório para quem possui CRECI)</span></label>
           <label class="upload-caixa" for="arq_creci">
             <span class="upload-icone">⬆</span>
             <span class="upload-texto">
@@ -768,7 +767,6 @@
           </label>
           <input type="file" id="arq_creci" name="arq_creci" accept=".jpg,.jpeg,.png,.pdf">
           <span class="msg-erro">Anexe uma cópia do CRECI.</span>
-        </div>
         </div>
         <div class="campo campo-largo" data-obrigatorio data-tipo="arquivo">
           <label>Comprovante de endereço <span class="req">*</span></label>
@@ -945,7 +943,14 @@
       });
     });
   }
+  function ajustarAnexoCreci(){
+    const campo = document.getElementById('campo-arq-creci');
+    const exige = radioValor('expCorretor') === 'Sim' && radioValor('creciTem') === 'Sim';
+    if (exige) campo.setAttribute('data-obrigatorio', ''); else { campo.removeAttribute('data-obrigatorio'); campo.classList.remove('invalido'); }
+    document.getElementById('req-creci').style.display = exige ? 'inline' : 'none';
+  }
   form.addEventListener('change', aplicarCondicionais);
+  form.addEventListener('change', ajustarAnexoCreci);
 
   // ---------- Idade automática ----------
   function calcularIdade(iso){
@@ -1010,6 +1015,7 @@
   form.addEventListener('input', atualizarProgresso);
   form.addEventListener('change', atualizarProgresso);
   aplicarCondicionais();
+  ajustarAnexoCreci();
   atualizarProgresso();
 
   // Validação e envio
@@ -1017,6 +1023,7 @@
     e.preventDefault();
     if (enviando) return;
     aplicarCondicionais();
+    ajustarAnexoCreci();
     let valido = true;
     let primeiroInvalido = null;
 
@@ -1127,7 +1134,7 @@
       estagiarioNumero: estagiario ? valor('estagiarioNumero') : NA, estagiarioRegiao: estagiario ? valor('estagiarioRegiao') : NA,
       dataExtenso: dataPorExtenso(),
       anexos: {
-        rgCnh: arquivoValor('arq_rgCnh'), creci: temCreci ? arquivoValor('arq_creci') : NA,
+        rgCnh: arquivoValor('arq_rgCnh'), creci: arquivoValor('arq_creci'),
         comprovante: arquivoValor('arq_comprovante'), foto: arquivoValor('arq_foto')
       }
     };
@@ -1228,8 +1235,6 @@
 
     for (const def of definicoes){
       if (!def.input.files || def.input.files.length === 0) continue;
-      const blocoCond = def.input.closest('.cond');
-      if (blocoCond && blocoCond.classList.contains('oculto')) continue;
       const arquivo = def.input.files[0];
 
       if (ehArquivoPdf(arquivo)){
