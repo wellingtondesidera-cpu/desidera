@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fichas recebidas — Helbor Vendas</title>
+<title>Fichas recebidas</title>
 <style>
   :root{
     --azul-helbor: #0B3B6F;
@@ -61,8 +61,8 @@
 <body>
 
 <div class="cabecalho">
-  <h1>Fichas de Credenciamento recebidas</h1>
-  <p>Studios Casa Piauí — Helbor Vendas</p>
+  <h1>Fichas recebidas</h1>
+  <p>Ficha de Candidato — Mitre Vendas · Ficha de Credenciamento — Helbor Vendas</p>
 </div>
 
 <div class="conteudo">
@@ -97,10 +97,10 @@ async function carregar(){
         : `<span class="sem-pdf">PDF não disponível</span>`;
       el.innerHTML = `
         <div class="topo">
-          <span class="nome">${f.nome || 'Sem nome'}</span>
+          <span class="nome">${f.nome || 'Sem nome'} <span class="data">· ${f.tipo === 'mitre' ? 'Mitre' : 'Helbor'}</span></span>
           <span class="data">${dataFmt}</span>
         </div>
-        <div class="sub">${f.email || '—'} · CRECI ${f.creci || '—'} · ${f.telCelular || '—'}</div>
+        <div class="sub">${f.email || '—'} · CRECI ${(f.creci && f.creci !== '—') ? f.creci : (f.tipo === 'mitre' ? 'não possui' : '—')} · ${f.telCelular || '—'}</div>
         <div class="sub" style="margin-top:6px;">${linkPdf}</div>
         <div class="detalhe"></div>
       `;
@@ -124,7 +124,29 @@ function linha(rotulo, valor){
   return `<div class="linha"><dt>${rotulo}</dt><dd>${valor ?? '—'}</dd></div>`;
 }
 
+function montarDetalheMitre(f){
+  let h = '';
+  h += linha('Contato de emergência', f.contatoEmergencia);
+  h += linha('Nascimento', (f.nascimento || '—') + ' (' + (f.idade || '—') + ' anos) · ' + (f.local || '—'));
+  h += linha('Estado civil', f.estadoCivil + (f.conjuge && f.conjuge !== '—' ? ' · cônjuge: ' + f.conjuge : ''));
+  h += linha('RG', f.rg + ' (exp. ' + f.dataExpedicao + ', ' + f.ufRg + ')');
+  h += linha('CPF', f.cpf);
+  h += linha('Pai / Mãe', (f.nomePai || '—') + ' / ' + (f.nomeMae || '—'));
+  h += linha('Endereço', (f.endereco || '') + ', ' + (f.bairro || '') + ' — ' + (f.cidade || '') + '/' + (f.estado || '') + ' · CEP ' + (f.cep || '—'));
+  h += linha('Telefones', 'Cel: ' + f.telCelular + ' · Res: ' + f.telResidencial);
+  h += linha('Roleta / Empreendimento', f.roleta + ' / ' + f.empreendimento);
+  h += linha('Vacinação COVID-19', f.vacinacao);
+  h += linha('Escolaridade', f.grau + ' · ' + f.ultimaEscola + ' · ' + f.curso + ' · ' + f.conclusao);
+  h += linha('Conhecimento em alguma área', f.conhecimento + (f.conhecimentoQual && f.conhecimentoQual !== '—' ? ' — ' + f.conhecimentoQual : ''));
+  h += linha('Última empresa', (f.ultimaEmpresa || '—') + ' · ' + (f.cargo || '—'));
+  h += linha('Experiência como corretor', f.expCorretor + (f.empresaImoveis && f.empresaImoveis !== '—' ? ' — ' + f.empresaImoveis : ''));
+  h += linha('CRECI', f.creciTem + (f.creciNumero && f.creciNumero !== '—' ? ' — ' + f.creciNumero + ' (' + f.creciRegiao + ')' : ''));
+  h += linha('Estagiário', f.estagiarioTem + (f.estagiarioNumero && f.estagiarioNumero !== '—' ? ' — ' + f.estagiarioNumero + ' (' + f.estagiarioRegiao + ')' : ''));
+  return h;
+}
+
 function montarDetalhe(f){
+  if (f.tipo === 'mitre') return montarDetalheMitre(f);
   let h = '';
   h += linha('Apelido escolhido', f.apelidoEscolhido);
   h += linha('Equipe', f.equipe);
