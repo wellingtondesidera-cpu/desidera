@@ -3,3 +3,6 @@ auth.js
 wrangler.jsonc
 .assetsignore
 .git
+.wrangler
+node_modules
+.gitignore
