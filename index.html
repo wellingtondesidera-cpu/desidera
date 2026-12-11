@@ -962,5 +962,5 @@ ReactDOM.createRoot(document.getElementById("root")).render(<Painel />);
   (0, eval)(out.code);
 })();
 </script>
-</body>
+<script>/*voltar-admin*/fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(m=>{if(!m||m.role!=='admin')return;const a=document.createElement('a');a.href='/admin-acesso.html';a.textContent='← Administração';a.style.cssText='position:fixed;left:12px;bottom:12px;z-index:99999;background:#0b1f3a;color:#fff;border:2px solid #f28c1f;border-radius:999px;padding:9px 16px;font:600 13px Poppins,system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.3)';document.body.appendChild(a)}).catch(()=>{});</script></body>
 </html>
