@@ -124,7 +124,7 @@ export default {
     const p = url.pathname;
 
     // ---- login individual ----
-    if (p === "/api/login" || p === "/api/logout" || p === "/api/me" || p.startsWith("/api/admin/")) {
+    if (p === "/api/login" || p === "/api/logout" || p === "/api/me" || p === "/api/change-password" || p.startsWith("/api/admin/")) {
       const r = await authRoutes(request, env, url);
       if (r) return r;
     }
@@ -148,7 +148,15 @@ export default {
         const next = encodeURIComponent(p + url.search);
         return new Response(null, { status: 302, headers: { location: "/login.html?next=" + next, "cache-control": "no-store" } });
       }
-      if (me.role !== "admin") {
+      const ehTroca = p === "/trocar-senha.html" || p === "/trocar-senha";
+      if (me.mustChange && !ehTroca) {
+        // primeiro acesso: só libera a tela de troca de senha
+        if (p.startsWith("/api/") || p.startsWith("/.netlify/")) {
+          return new Response(JSON.stringify({ error: "troque a senha" }), { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+        }
+        return new Response(null, { status: 302, headers: { location: "/trocar-senha.html", "cache-control": "no-store" } });
+      }
+      if (me.role !== "admin" && !ehTroca) {
         // corretores veem somente a busca de empreendimentos
         const okCorretor = p === "/busca" || p === "/busca/" || p.startsWith("/busca/");
         if (!okCorretor) {

@@ -14,5 +14,5 @@ const q=new URLSearchParams(location.search);let next=q.get('next')||'/';if(!nex
 const eye=document.getElementById('eye');eye.addEventListener('click',()=>{const p=document.getElementById('p');const show=p.type==='password';p.type=show?'text':'password';eye.classList.toggle('on',show);eye.title=eye.ariaLabel=show?'Ocultar senha':'Mostrar senha';p.focus()});
 document.getElementById('f').addEventListener('submit',async ev=>{ev.preventDefault();const b=document.getElementById('b'),e=document.getElementById('e');b.disabled=true;e.textContent='';
 try{const r=await fetch('/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:document.getElementById('u').value,password:document.getElementById('p').value})});const j=await r.json();
-if(r.ok){location.replace(next)}else{e.textContent=j.error||'Não foi possível entrar.';b.disabled=false}}catch(x){e.textContent='Falha de conexão. Tente de novo.';b.disabled=false}});
+if(r.ok){location.replace(j.mustChange?'/trocar-senha.html':next)}else{e.textContent=j.error||'Não foi possível entrar.';b.disabled=false}}catch(x){e.textContent='Falha de conexão. Tente de novo.';b.disabled=false}});
 </script></body></html>

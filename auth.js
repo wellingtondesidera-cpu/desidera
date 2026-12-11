@@ -86,7 +86,7 @@ export class AuthStore extends DurableObject {
     if (s.exp < Date.now()) { await this.ctx.storage.delete("s:" + t); return null; }
     const u = await this.getUser(s.user);
     if (!u || !u.active) return null;
-    return { username: u.username, name: u.name, role: u.role };
+    return { username: u.username, name: u.name, role: u.role, mustChange: !!u.mustChange };
   }
   async delSession(t) { await this.ctx.storage.delete("s:" + t); }
   async locked(u) {
@@ -144,7 +144,7 @@ export async function authRoutes(request, env, url) {
     u.lastLogin = Date.now();
     await st.putUser(username, u);
     const t = await st.newSession(username);
-    return json({ ok: true, name: u.name, role: u.role }, 200, { "set-cookie": cookie(t, SESSION_DAYS * 86400) });
+    return json({ ok: true, name: u.name, role: u.role, mustChange: !!u.mustChange }, 200, { "set-cookie": cookie(t, SESSION_DAYS * 86400) });
   }
 
   if (url.pathname === "/api/logout") {
@@ -155,6 +155,25 @@ export async function authRoutes(request, env, url) {
 
   const me = await currentUser(request, env);
   if (url.pathname === "/api/me") return me ? json(me) : json({ error: "não autenticado" }, 401);
+
+
+  if (url.pathname === "/api/change-password" && request.method === "POST") {
+    if (!me) return json({ error: "não autenticado" }, 401);
+    let b; try { b = await request.json(); } catch { return json({ error: "dados inválidos" }, 400); }
+    const cur = String(b.current || ""), nova = String(b.password || "");
+    const u = await st.getUser(me.username);
+    if (!u) return json({ error: "usuário não encontrado" }, 404);
+    if (!safeEq(await hashPassword(cur, u.salt), u.hash)) return json({ error: "A senha atual está incorreta." }, 400);
+    if (nova.length < 8) return json({ error: "A nova senha precisa ter pelo menos 8 caracteres." }, 400);
+    if (nova === cur) return json({ error: "Escolha uma senha diferente da atual." }, 400);
+    u.salt = randHex(16);
+    u.hash = await hashPassword(nova, u.salt);
+    u.mustChange = false;
+    await st.putUser(me.username, u);
+    await st.killSessions(me.username);
+    const t = await st.newSession(me.username);
+    return json({ ok: true, role: u.role }, 200, { "set-cookie": cookie(t, SESSION_DAYS * 86400) });
+  }
 
   if (url.pathname.startsWith("/api/admin/")) {
     if (!me) return json({ error: "não autenticado" }, 401);
@@ -176,7 +195,7 @@ export async function authRoutes(request, env, url) {
       if (custom && custom.length < 8) return json({ error: "A senha precisa ter pelo menos 8 caracteres." }, 400);
       const password = custom || genPassword();
       const salt = randHex(16);
-      const rec = { username, name, role: b.admin ? "admin" : "corretor", active: true, salt, hash: await hashPassword(password, salt), created: Date.now() };
+      const rec = { username, name, role: b.admin ? "admin" : "corretor", active: true, mustChange: true, salt, hash: await hashPassword(password, salt), created: Date.now() };
       await st.putUser(username, rec);
       return json({ ok: true, username, name, password });
     }
@@ -195,7 +214,7 @@ export async function authRoutes(request, env, url) {
         if (custom && custom.length < 8) { out.push({ name, username, status: "senha curta (mín. 8)" }); continue; }
         const password = custom || genPassword();
         const salt = randHex(16);
-        await st.putUser(username, { username, name, role: "corretor", active: true, salt, hash: await hashPassword(password, salt), created: Date.now() });
+        await st.putUser(username, { username, name, role: "corretor", active: true, mustChange: true, salt, hash: await hashPassword(password, salt), created: Date.now() });
         out.push({ name, username, password, status: "criado" });
       }
       return json({ ok: true, results: out });
@@ -214,6 +233,7 @@ export async function authRoutes(request, env, url) {
         u.salt = randHex(16);
         u.hash = await hashPassword(password, u.salt);
         u.active = true;
+        u.mustChange = true;
         await st.putUser(uname, u);
         await st.killSessions(uname);
         await st.clearFail(uname);
