@@ -15,6 +15,9 @@
 // yet in the Durable Object, we fall back to the old KV value and copy
 // it over. After that, KV is no longer touched.
 
+import { AuthStore, authRoutes, currentUser } from "./auth.js";
+export { AuthStore };
+
 export class PainelStorage {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -118,6 +121,38 @@ export class FichasStorage {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const p = url.pathname;
+
+    // ---- login individual ----
+    if (p === "/api/login" || p === "/api/logout" || p === "/api/me" || p.startsWith("/api/admin/")) {
+      const r = await authRoutes(request, env, url);
+      if (r) return r;
+    }
+    // arquivos de código do Worker nunca são entregues como página
+    if (p === "/worker.js" || p === "/auth.js" || p === "/wrangler.jsonc" || p.startsWith("/.git") || p === "/.assetsignore") {
+      return new Response("Not found", { status: 404 });
+    }
+    // Públicas: tela de login e o fluxo de credenciamento (ficha, API de fichas, modelos).
+    // Todo o resto (Painel de Corretores, busca, API do painel, admin) exige login.
+    const publica =
+      p === "/login.html" || p === "/login" ||
+      p.startsWith("/ficha-credenciamento") || p.startsWith("/ficha-admin") ||
+      p.startsWith("/api/fichas") || p.startsWith("/modelos/");
+    let protegida = false;
+    if (!publica) {
+      const me = await currentUser(request, env);
+      if (!me) {
+        if (p.startsWith("/api/") || p.startsWith("/.netlify/")) {
+          return new Response(JSON.stringify({ error: "não autenticado" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+        }
+        const next = encodeURIComponent(p + url.search);
+        return new Response(null, { status: 302, headers: { location: "/login.html?next=" + next, "cache-control": "no-store" } });
+      }
+      if (p.startsWith("/admin-acesso") && me.role !== "admin") {
+        return new Response("Acesso restrito ao administrador.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+      }
+      protegida = true;
+    }
 
     if (url.pathname === "/.netlify/functions/storage") {
       // um único Durable Object global para todo o painel: todo mundo
@@ -186,6 +221,12 @@ export default {
       return new Response("Method not allowed", { status: 405 });
     }
 
-    return env.ASSETS.fetch(request);
+    const resp = await env.ASSETS.fetch(request);
+    if (protegida) {
+      const r2 = new Response(resp.body, resp);
+      r2.headers.set("cache-control", "private, no-store");
+      return r2;
+    }
+    return resp;
   },
 };

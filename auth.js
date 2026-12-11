@@ -1,0 +1,191 @@
+// Login individual (usuário + senha) para as páginas internas.
+// Senhas guardadas só como hash PBKDF2; sessões em cookie HttpOnly.
+import { DurableObject } from "cloudflare:workers";
+
+const ITER = 100000;
+const SESSION_DAYS = 30;
+const MAX_FAILS = 5;
+const LOCK_MIN = 15;
+
+// Primeiro acesso: se não existir nenhum usuário, cria o administrador abaixo.
+// (só o hash da senha fica aqui; a senha em si foi entregue ao dono)
+const SEED_ADMIN = {
+  username: "wellington",
+  name: "Wellington Desiderá",
+  role: "admin",
+  active: true,
+  salt: "1a6a3165dc4feeed8fc1d5a652492513",
+  hash: "c24d750e2e3609944004ab5b9c7e6a525615040477fe2e2fe1d37e349ba4e0b7",
+};
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
+
+export async function hashPassword(password, saltHex) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: ITER }, key, 256);
+  return hex(bits);
+}
+function randHex(n) {
+  return hex(crypto.getRandomValues(new Uint8Array(n)));
+}
+export function genPassword() {
+  const alpha = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const r = crypto.getRandomValues(new Uint8Array(10));
+  return [...r].map((b) => alpha[b % alpha.length]).join("");
+}
+export function slugUser(name) {
+  return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").slice(0, 32);
+}
+function safeEq(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+export class AuthStore extends DurableObject {
+  async seed() {
+    const any = await this.ctx.storage.list({ prefix: "u:", limit: 1 });
+    if (any.size === 0) {
+      await this.ctx.storage.put("u:" + SEED_ADMIN.username, { ...SEED_ADMIN, created: Date.now() });
+    }
+  }
+  async getUser(u) { return (await this.ctx.storage.get("u:" + u)) || null; }
+  async listUsers() {
+    const m = await this.ctx.storage.list({ prefix: "u:" });
+    return [...m.values()].map(({ salt, hash, ...rest }) => rest);
+  }
+  async putUser(u, rec) { await this.ctx.storage.put("u:" + u, rec); }
+  async delUser(u) { await this.ctx.storage.delete("u:" + u); await this.killSessions(u); }
+  async killSessions(u) {
+    const m = await this.ctx.storage.list({ prefix: "s:" });
+    for (const [k, v] of m) if (v.user === u) await this.ctx.storage.delete(k);
+  }
+  async newSession(u) {
+    const t = randHex(32);
+    await this.ctx.storage.put("s:" + t, { user: u, exp: Date.now() + SESSION_DAYS * 864e5 });
+    return t;
+  }
+  async getSession(t) {
+    const s = await this.ctx.storage.get("s:" + t);
+    if (!s) return null;
+    if (s.exp < Date.now()) { await this.ctx.storage.delete("s:" + t); return null; }
+    const u = await this.getUser(s.user);
+    if (!u || !u.active) return null;
+    return { username: u.username, name: u.name, role: u.role };
+  }
+  async delSession(t) { await this.ctx.storage.delete("s:" + t); }
+  async locked(u) {
+    const f = await this.ctx.storage.get("f:" + u);
+    return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 60000) : 0;
+  }
+  async fail(u) {
+    const f = (await this.ctx.storage.get("f:" + u)) || { n: 0, until: 0 };
+    f.n += 1;
+    if (f.n >= MAX_FAILS) { f.until = Date.now() + LOCK_MIN * 60000; f.n = 0; }
+    await this.ctx.storage.put("f:" + u, f);
+  }
+  async clearFail(u) { await this.ctx.storage.delete("f:" + u); }
+}
+
+export function store(env) {
+  return env.AUTH_STORE.get(env.AUTH_STORE.idFromName("acesso-desidera"));
+}
+
+const json = (o, status = 200, extra = {}) =>
+  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
+
+export function getCookie(request, name) {
+  const c = request.headers.get("cookie") || "";
+  const m = c.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
+  return m ? m[1] : null;
+}
+export async function currentUser(request, env) {
+  const t = getCookie(request, "sid");
+  if (!t || !/^[0-9a-f]{64}$/.test(t)) return null;
+  return store(env).getSession(t);
+}
+const cookie = (t, maxAge) => `sid=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+// Rotas /api/login, /api/logout, /api/me, /api/admin/*
+export async function authRoutes(request, env, url) {
+  const st = store(env);
+  await st.seed();
+
+  if (url.pathname === "/api/login" && request.method === "POST") {
+    let b; try { b = await request.json(); } catch { return json({ error: "dados inválidos" }, 400); }
+    const username = String(b.username || "").trim().toLowerCase();
+    const password = String(b.password || "");
+    if (!username || !password) return json({ error: "Informe usuário e senha." }, 400);
+    const wait = await st.locked(username);
+    if (wait) return json({ error: `Muitas tentativas. Tente de novo em ${wait} min.` }, 429);
+    const u = await st.getUser(username);
+    // calcula o hash mesmo se o usuário não existir (tempo parecido)
+    const h = await hashPassword(password, u ? u.salt : "00".repeat(16));
+    if (!u || !u.active || !safeEq(h, u.hash)) {
+      if (u) await st.fail(username);
+      return json({ error: "Usuário ou senha incorretos." }, 401);
+    }
+    await st.clearFail(username);
+    u.lastLogin = Date.now();
+    await st.putUser(username, u);
+    const t = await st.newSession(username);
+    return json({ ok: true, name: u.name, role: u.role }, 200, { "set-cookie": cookie(t, SESSION_DAYS * 86400) });
+  }
+
+  if (url.pathname === "/api/logout") {
+    const t = getCookie(request, "sid");
+    if (t) await st.delSession(t);
+    return new Response(null, { status: 302, headers: { location: "/login.html", "set-cookie": cookie("", 0), "cache-control": "no-store" } });
+  }
+
+  const me = await currentUser(request, env);
+  if (url.pathname === "/api/me") return me ? json(me) : json({ error: "não autenticado" }, 401);
+
+  if (url.pathname.startsWith("/api/admin/")) {
+    if (!me) return json({ error: "não autenticado" }, 401);
+    if (me.role !== "admin") return json({ error: "sem permissão" }, 403);
+
+    if (url.pathname === "/api/admin/users" && request.method === "GET") {
+      const list = await st.listUsers();
+      list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      return json(list);
+    }
+    if (url.pathname === "/api/admin/users" && request.method === "POST") {
+      let b; try { b = await request.json(); } catch { return json({ error: "dados inválidos" }, 400); }
+      const name = String(b.name || "").trim().slice(0, 80);
+      if (!name) return json({ error: "Informe o nome." }, 400);
+      let username = slugUser(String(b.username || name));
+      if (!username) return json({ error: "Nome inválido." }, 400);
+      if (await st.getUser(username)) return json({ error: "Já existe o usuário " + username + "." }, 409);
+      const password = genPassword();
+      const salt = randHex(16);
+      const rec = { username, name, role: b.admin ? "admin" : "corretor", active: true, salt, hash: await hashPassword(password, salt), created: Date.now() };
+      await st.putUser(username, rec);
+      return json({ ok: true, username, name, password });
+    }
+    const m = url.pathname.match(/^\/api\/admin\/users\/([a-z0-9.]+)\/(reset|block|unblock|delete)$/);
+    if (m && request.method === "POST") {
+      const [, uname, action] = m;
+      const u = await st.getUser(uname);
+      if (!u) return json({ error: "usuário não encontrado" }, 404);
+      if (uname === me.username && (action === "block" || action === "delete")) return json({ error: "Você não pode bloquear ou apagar o próprio acesso." }, 400);
+      if (action === "reset") {
+        const password = genPassword();
+        u.salt = randHex(16);
+        u.hash = await hashPassword(password, u.salt);
+        u.active = true;
+        await st.putUser(uname, u);
+        await st.killSessions(uname);
+        await st.clearFail(uname);
+        return json({ ok: true, username: uname, password });
+      }
+      if (action === "block") { u.active = false; await st.putUser(uname, u); await st.killSessions(uname); return json({ ok: true }); }
+      if (action === "unblock") { u.active = true; await st.putUser(uname, u); await st.clearFail(uname); return json({ ok: true }); }
+      if (action === "delete") { await st.delUser(uname); return json({ ok: true }); }
+    }
+    return json({ error: "rota não encontrada" }, 404);
+  }
+  return null;
+}

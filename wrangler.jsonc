@@ -6,7 +6,7 @@
     "directory": "./",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/.netlify/functions/*"]
+    "run_worker_first": ["/*"]
   },
   // Mantido só para a migração automática única dos dados que já estavam
   // salvos aqui antes da troca para Durable Objects (ver worker.js).
@@ -19,11 +19,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "PAINEL_STORAGE", "class_name": "PainelStorage" },
-      { "name": "FICHAS_STORAGE", "class_name": "FichasStorage" }
+      { "name": "FICHAS_STORAGE", "class_name": "FichasStorage" },
+      { "name": "AUTH_STORE", "class_name": "AuthStore" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["PainelStorage"] },
-    { "tag": "v2", "new_sqlite_classes": ["FichasStorage"] }
+    { "tag": "v2", "new_sqlite_classes": ["FichasStorage"] },
+    { "tag": "v3", "new_sqlite_classes": ["AuthStore"] }
   ]
 }
