@@ -75,6 +75,25 @@ export class AuthStore extends DurableObject {
     const m = await this.ctx.storage.list({ prefix: "s:" });
     for (const [k, v] of m) if (v.user === u) await this.ctx.storage.delete(k);
   }
+  async logAccess(u, name, ev, path) {
+    const ts = Date.now();
+    await this.ctx.storage.put("l:" + String(ts).padStart(15, "0") + randHex(2), { ts, user: u, name, ev, path });
+    const rec = await this.getUser(u);
+    if (rec) { rec.lastSeen = ts; if (ev === "página") rec.visits = (rec.visits || 0) + 1; await this.putUser(u, rec); }
+    const n = ((await this.ctx.storage.get("meta:logn")) || 0) + 1;
+    await this.ctx.storage.put("meta:logn", n);
+    if (n % 200 === 0) {
+      const keys = [...(await this.ctx.storage.list({ prefix: "l:" })).keys()];
+      if (keys.length > 3000) {
+        const old = keys.slice(0, keys.length - 2000);
+        for (let i = 0; i < old.length; i += 100) await this.ctx.storage.delete(old.slice(i, i + 100));
+      }
+    }
+  }
+  async listLog(n) {
+    const m = await this.ctx.storage.list({ prefix: "l:", reverse: true, limit: n });
+    return [...m.values()];
+  }
   async newSession(u) {
     const t = randHex(32);
     await this.ctx.storage.put("s:" + t, { user: u, exp: Date.now() + SESSION_DAYS * 864e5 });
@@ -143,6 +162,7 @@ export async function authRoutes(request, env, url) {
     await st.clearFail(username);
     u.lastLogin = Date.now();
     await st.putUser(username, u);
+    await st.logAccess(username, u.name, "login", "/login");
     const t = await st.newSession(username);
     return json({ ok: true, name: u.name, role: u.role, mustChange: !!u.mustChange }, 200, { "set-cookie": cookie(t, SESSION_DAYS * 86400) });
   }
@@ -179,6 +199,9 @@ export async function authRoutes(request, env, url) {
     if (!me) return json({ error: "não autenticado" }, 401);
     if (me.role !== "admin") return json({ error: "sem permissão" }, 403);
 
+    if (url.pathname === "/api/admin/log" && request.method === "GET") {
+      return json(await st.listLog(300));
+    }
     if (url.pathname === "/api/admin/users" && request.method === "GET") {
       const list = await st.listUsers();
       list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));

@@ -15,7 +15,7 @@
 // yet in the Durable Object, we fall back to the old KV value and copy
 // it over. After that, KV is no longer touched.
 
-import { AuthStore, authRoutes, currentUser } from "./auth.js";
+import { AuthStore, authRoutes, currentUser, store } from "./auth.js";
 export { AuthStore };
 
 export class PainelStorage {
@@ -119,7 +119,7 @@ export class FichasStorage {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const p = url.pathname;
 
@@ -167,6 +167,10 @@ export default {
         }
       }
       protegida = true;
+      if (request.method === "GET" && (p === "/" || p === "/busca" || p === "/busca/")) {
+        const pr = store(env).logAccess(me.username, me.name, "página", p).catch(() => {});
+        if (ctx && ctx.waitUntil) ctx.waitUntil(pr); else await pr;
+      }
     }
 
     if (url.pathname === "/.netlify/functions/storage") {
