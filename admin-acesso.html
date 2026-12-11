@@ -15,7 +15,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th{text-align:left;fo
 <div class="msg" id="m1"></div><div id="res"></div></div>
 <div class="box"><h2>Lista de corretores</h2><p style="font-size:12.5px;color:#6b7a90;margin:0 0 8px">Cole um corretor por linha. Se quiser definir a senha, escreva <b>Nome;senha</b> (mínimo 8). Sem senha, o sistema gera.</p>
 <textarea id="bulk" rows="6" placeholder="Maria Silva&#10;João Souza&#10;Ana Lima;minhasenha123" style="width:100%;padding:10px 12px;border:1.5px solid #cfd8e4;border-radius:9px;font-size:14px;font-family:inherit"></textarea>
-<div class="row" style="margin-top:8px"><button id="bk">Criar acessos da lista</button></div><div class="msg" id="m2"></div><div id="bres"></div></div>
+<div class="row" style="margin-top:8px"><button class="g" id="imp">Trazer do Painel de Corretores</button><button id="bk">Criar acessos da lista</button></div><div class="msg" id="m2"></div><div id="bres"></div></div>
 <div class="box"><h2>Corretores com acesso</h2><table><thead><tr><th>Nome</th><th>Usuário</th><th class="hide">Último acesso</th><th>Status</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 <p style="font-size:12px;color:#6b7a90">Você pode digitar a senha ou deixar em branco para o sistema gerar uma. Para trocar a senha de alguém (inclusive a sua), use "Nova senha". Bloquear tira o acesso na hora.</p></main>
 <script>
@@ -33,4 +33,7 @@ window.__csv='Nome;Usuário;Senha\n'+ok.map(x=>[x.name,x.username,x.password].jo
 $('bres').innerHTML='<div class="pw"><b>'+ok.length+' acesso(s) criado(s).</b> Anote ou copie agora: as senhas não aparecem de novo.<table style="margin-top:8px"><tbody>'+r.results.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.username||'')+'</td><td>'+(x.password?'<code style="font-size:14px">'+esc(x.password)+'</code>':'<span class="tag off">'+esc(x.status)+'</span>')+'</td></tr>').join('')+'</tbody></table>'+(ok.length?'<div class="row" style="margin-top:8px"><button class="g" onclick="navigator.clipboard.writeText(window.__txt)">Copiar tudo</button><button class="g" onclick="dl()">Baixar planilha (CSV)</button></div>':'')+'</div>';load()}catch(e){$('m2').textContent=e.message}};
 function dl(){const b=new Blob(['\ufeff'+window.__csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='acessos-corretores.csv';a.click()}
 load();
+
+const nrm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+$('imp').onclick=async()=>{$('m2').textContent='';try{const r=await fetch('/.netlify/functions/storage?key=desidera-corretores');if(!r.ok)throw new Error('Não consegui ler o Painel de Corretores.');const d=await r.json();const c=JSON.parse(d.value||'[]');const ex=new Set((await api('/api/admin/users')).map(u=>nrm(u.name)));const nomes=[...new Set(c.map(x=>String(x.apelido||'').trim()).filter(Boolean))].filter(n=>!ex.has(nrm(n)));$('bulk').value=nomes.join('\n');$('m2').textContent=nomes.length?nomes.length+' corretor(es) do painel ainda sem acesso. Confira a lista e clique em "Criar acessos da lista".':'Todos os corretores do painel já têm acesso.'}catch(e){$('m2').textContent=e.message}};
 </script></body></html>
