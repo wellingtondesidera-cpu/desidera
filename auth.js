@@ -180,6 +180,26 @@ export async function authRoutes(request, env, url) {
       await st.putUser(username, rec);
       return json({ ok: true, username, name, password });
     }
+    if (url.pathname === "/api/admin/users/bulk" && request.method === "POST") {
+      let b; try { b = await request.json(); } catch { return json({ error: "dados inválidos" }, 400); }
+      const linhas = (Array.isArray(b.lines) ? b.lines : []).map((l) => String(l).trim()).filter(Boolean).slice(0, 200);
+      if (!linhas.length) return json({ error: "Cole pelo menos um nome." }, 400);
+      const out = [];
+      for (const l of linhas) {
+        const [nomeRaw, senhaRaw] = l.split(";");
+        const name = (nomeRaw || "").trim().slice(0, 80);
+        const username = slugUser(name);
+        if (!username) { out.push({ name: l, status: "nome inválido" }); continue; }
+        if (await st.getUser(username)) { out.push({ name, username, status: "já existe" }); continue; }
+        const custom = (senhaRaw || "").trim();
+        if (custom && custom.length < 8) { out.push({ name, username, status: "senha curta (mín. 8)" }); continue; }
+        const password = custom || genPassword();
+        const salt = randHex(16);
+        await st.putUser(username, { username, name, role: "corretor", active: true, salt, hash: await hashPassword(password, salt), created: Date.now() });
+        out.push({ name, username, password, status: "criado" });
+      }
+      return json({ ok: true, results: out });
+    }
     const m = url.pathname.match(/^\/api\/admin\/users\/([a-z0-9.]+)\/(reset|block|unblock|delete)$/);
     if (m && request.method === "POST") {
       const [, uname, action] = m;

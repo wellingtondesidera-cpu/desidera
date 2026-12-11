@@ -148,8 +148,15 @@ export default {
         const next = encodeURIComponent(p + url.search);
         return new Response(null, { status: 302, headers: { location: "/login.html?next=" + next, "cache-control": "no-store" } });
       }
-      if (p.startsWith("/admin-acesso") && me.role !== "admin") {
-        return new Response("Acesso restrito ao administrador.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+      if (me.role !== "admin") {
+        // corretores veem somente a busca de empreendimentos
+        const okCorretor = p === "/busca" || p === "/busca/" || p.startsWith("/busca/");
+        if (!okCorretor) {
+          if (p.startsWith("/api/") || p.startsWith("/.netlify/")) {
+            return new Response(JSON.stringify({ error: "sem permissão" }), { status: 403, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+          }
+          return new Response(null, { status: 302, headers: { location: "/busca/", "cache-control": "no-store" } });
+        }
       }
       protegida = true;
     }
