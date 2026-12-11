@@ -159,7 +159,9 @@ export async function authRoutes(request, env, url) {
       let username = slugUser(String(b.username || name));
       if (!username) return json({ error: "Nome inválido." }, 400);
       if (await st.getUser(username)) return json({ error: "Já existe o usuário " + username + "." }, 409);
-      const password = genPassword();
+      const custom = b.password ? String(b.password) : "";
+      if (custom && custom.length < 8) return json({ error: "A senha precisa ter pelo menos 8 caracteres." }, 400);
+      const password = custom || genPassword();
       const salt = randHex(16);
       const rec = { username, name, role: b.admin ? "admin" : "corretor", active: true, salt, hash: await hashPassword(password, salt), created: Date.now() };
       await st.putUser(username, rec);
@@ -172,7 +174,10 @@ export async function authRoutes(request, env, url) {
       if (!u) return json({ error: "usuário não encontrado" }, 404);
       if (uname === me.username && (action === "block" || action === "delete")) return json({ error: "Você não pode bloquear ou apagar o próprio acesso." }, 400);
       if (action === "reset") {
-        const password = genPassword();
+        let b2 = {}; try { b2 = await request.json(); } catch {}
+        const custom = b2.password ? String(b2.password) : "";
+        if (custom && custom.length < 8) return json({ error: "A senha precisa ter pelo menos 8 caracteres." }, 400);
+        const password = custom || genPassword();
         u.salt = randHex(16);
         u.hash = await hashPassword(password, u.salt);
         u.active = true;
