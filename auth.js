@@ -14,8 +14,9 @@ const SEED_ADMIN = {
   name: "Wellington Desiderá",
   role: "admin",
   active: true,
-  salt: "1a6a3165dc4feeed8fc1d5a652492513",
-  hash: "c24d750e2e3609944004ab5b9c7e6a525615040477fe2e2fe1d37e349ba4e0b7",
+  rev: 2,
+  salt: "e1c853c074fc2f017276eaea206150e5",
+  hash: "ad9d27d621a915e8ffe61b5c97fdacdf0a20121058fd66cb51db488114552e5b",
 };
 
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -49,6 +50,18 @@ export class AuthStore extends DurableObject {
     const any = await this.ctx.storage.list({ prefix: "u:", limit: 1 });
     if (any.size === 0) {
       await this.ctx.storage.put("u:" + SEED_ADMIN.username, { ...SEED_ADMIN, created: Date.now() });
+      await this.ctx.storage.put("meta:adminrev", SEED_ADMIN.rev);
+      return;
+    }
+    // Recuperação do administrador: ao subir o número "rev" acima, a senha do
+    // admin volta para a do seed (e o bloqueio por tentativas é limpo).
+    const rev = (await this.ctx.storage.get("meta:adminrev")) || 1;
+    if (rev < SEED_ADMIN.rev) {
+      const cur = (await this.ctx.storage.get("u:" + SEED_ADMIN.username)) || { created: Date.now() };
+      await this.ctx.storage.put("u:" + SEED_ADMIN.username, { ...cur, ...SEED_ADMIN, created: cur.created });
+      await this.ctx.storage.delete("f:" + SEED_ADMIN.username);
+      await this.killSessions(SEED_ADMIN.username);
+      await this.ctx.storage.put("meta:adminrev", SEED_ADMIN.rev);
     }
   }
   async getUser(u) { return (await this.ctx.storage.get("u:" + u)) || null; }
